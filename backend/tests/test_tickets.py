@@ -123,10 +123,16 @@ def test_ticket_list_supports_filters_pagination_and_deterministic_order(
     customer = add_customer(db_session, owner.company_id)
     headers = {"Authorization": f"Bearer {registration['access_token']}"}
 
-    for title, priority in [
-        ("Urgent outage", "URGENT"),
-        ("Normal request", "NORMAL"),
-        ("Another urgent", "URGENT"),
+    agent = add_user(
+        db_session,
+        owner.company_id,
+        "filter-agent@example.com",
+        UserRole.AGENT,
+    )
+    for title, priority, assignee_id in [
+        ("Urgent outage", "URGENT", str(agent.id)),
+        ("Normal request", "NORMAL", None),
+        ("Another urgent", "URGENT", None),
     ]:
         response = client.post(
             "/api/v1/tickets",
@@ -135,6 +141,7 @@ def test_ticket_list_supports_filters_pagination_and_deterministic_order(
                 customer.id,
                 title=title,
                 priority=priority,
+                assignee_id=assignee_id,
             ),
         )
         assert response.status_code == 201
@@ -144,6 +151,16 @@ def test_ticket_list_supports_filters_pagination_and_deterministic_order(
         headers=headers,
         params={"priority": "URGENT", "page": 1, "page_size": 1},
     )
+    assigned_response = client.get(
+        "/api/v1/tickets",
+        headers=headers,
+        params={"assignee_id": str(agent.id)},
+    )
+    unassigned_response = client.get(
+        "/api/v1/tickets",
+        headers=headers,
+        params={"assignee_id": "unassigned"},
+    )
 
     assert response.status_code == 200
     body = response.json()
@@ -151,6 +168,15 @@ def test_ticket_list_supports_filters_pagination_and_deterministic_order(
     assert body["page"] == 1
     assert body["page_size"] == 1
     assert body["items"][0]["title"] == "Another urgent"
+    assert assigned_response.status_code == 200
+    assert assigned_response.json()["total"] == 1
+    assert assigned_response.json()["items"][0]["assignee_id"] == str(agent.id)
+    assert unassigned_response.status_code == 200
+    assert unassigned_response.json()["total"] == 2
+    assert all(
+        ticket["assignee_id"] is None
+        for ticket in unassigned_response.json()["items"]
+    )
 
 
 def test_api_key_can_create_tickets_and_revocation_blocks_creation(
@@ -275,9 +301,15 @@ def test_cross_company_ticket_ids_return_not_found(
         f"/api/v1/tickets/{ticket_id}",
         headers={"Authorization": f"Bearer {second['access_token']}"},
     )
+    comments_response = client.get(
+        f"/api/v1/tickets/{ticket_id}/comments",
+        headers={"Authorization": f"Bearer {second['access_token']}"},
+    )
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+    assert comments_response.status_code == 404
+    assert comments_response.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
 
 
 def test_ticket_lifecycle_comments_and_events(
@@ -324,6 +356,15 @@ def test_ticket_lifecycle_comments_and_events(
     )
     assert comment.status_code == 201
     assert comment.json()["body"] == "Investigating the issue."
+
+    comments = client.get(
+        f"/api/v1/tickets/{ticket['id']}/comments",
+        headers=headers,
+    )
+    assert comments.status_code == 200
+    assert [item["body"] for item in comments.json()] == [
+        "Investigating the issue."
+    ]
 
     events = client.get(
         f"/api/v1/tickets/{ticket['id']}/events",

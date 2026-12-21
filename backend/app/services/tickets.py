@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import timedelta, timezone
 import hashlib
 import json
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -277,7 +278,7 @@ def list_tickets(
     page_size: int,
     status: TicketStatus | None = None,
     priority: TicketPriority | None = None,
-    assignee_id: UUID | None = None,
+    assignee_id: UUID | Literal["unassigned"] | None = None,
     search: str | None = None,
 ) -> tuple[Sequence[Ticket], int]:
     conditions = [Ticket.company_id == company_id]
@@ -285,7 +286,9 @@ def list_tickets(
         conditions.append(Ticket.status == status)
     if priority is not None:
         conditions.append(Ticket.priority == priority)
-    if assignee_id is not None:
+    if assignee_id == "unassigned":
+        conditions.append(Ticket.assignee_id.is_(None))
+    elif assignee_id is not None:
         conditions.append(Ticket.assignee_id == assignee_id)
     if search:
         search_pattern = f"%{search.strip()}%"
@@ -446,6 +449,29 @@ def add_comment(
     db.commit()
     db.refresh(comment)
     return comment
+
+
+def list_ticket_comments(
+    db: Session,
+    company_id: UUID,
+    ticket_id: UUID,
+) -> Sequence[Comment]:
+    ticket = db.scalar(
+        select(Ticket.id).where(
+            Ticket.id == ticket_id,
+            Ticket.company_id == company_id,
+        )
+    )
+    if ticket is None:
+        raise TicketNotFoundError("Ticket was not found")
+    return db.scalars(
+        select(Comment)
+        .where(
+            Comment.ticket_id == ticket_id,
+            Comment.company_id == company_id,
+        )
+        .order_by(Comment.created_at.asc(), Comment.id.asc())
+    ).all()
 
 
 def list_ticket_events(

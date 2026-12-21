@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.v1.dependencies import AuthenticatedIdentity
+from app.api.v1.dependencies import AuthenticatedIdentity, CurrentIdentity
 from app.core.api_errors import ApiError, api_error, documented_errors
 from app.db.session import get_db
 from app.models.enums import TicketPriority, TicketStatus
@@ -31,6 +31,7 @@ from app.services.tickets import (
     create_ticket,
     get_ticket,
     list_ticket_events,
+    list_ticket_comments,
     list_tickets,
     update_ticket,
 )
@@ -111,7 +112,8 @@ def list_all(
         TicketPriority | None, Query(description="Filter tickets by priority.")
     ] = None,
     assignee_id: Annotated[
-        UUID | None, Query(description="Filter tickets assigned to this user.")
+        UUID | Literal["unassigned"] | None,
+        Query(description="Filter by an assignee UUID or use 'unassigned'."),
     ] = None,
     search: Annotated[
         str | None,
@@ -209,6 +211,26 @@ def comment(
         raise api_error(
             status.HTTP_409_CONFLICT, "STALE_VERSION", str(error)
         ) from None
+
+
+@router.get(
+    "/{ticket_id}/comments",
+    response_model=list[CommentResponse],
+)
+def comments(
+    ticket_id: UUID,
+    identity: CurrentIdentity,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[CommentResponse]:
+    try:
+        return [
+            _to_comment_response(comment)
+            for comment in list_ticket_comments(
+                db, identity.company_id, ticket_id
+            )
+        ]
+    except TicketNotFoundError:
+        raise _ticket_not_found() from None
 
 
 @router.get(

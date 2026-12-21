@@ -9,8 +9,8 @@ when they change.
 
 ## Current Status
 
-The backend foundation includes the Phase 8 error contract and OpenAPI
-implementation. Full-suite PostgreSQL verification remains pending:
+The backend API and Phase 9 agent dashboard are implemented. The backend suite
+passes against PostgreSQL; frontend lint, build, and tests are available:
 
 - FastAPI application and versioned API routing.
 - Environment-based application settings.
@@ -24,9 +24,11 @@ implementation. Full-suite PostgreSQL verification remains pending:
 - Company-scoped ticket creation idempotency with replay and conflict handling.
 - A shared API error response contract and documented OpenAPI request, response,
   authentication, error, pagination, filter, and example schemas.
+- A responsive React dashboard for registration, login, ticket triage, comments,
+  activity, and role-aware ticket updates.
 - MVP requirements and implementation roadmap.
 
-The frontend remains planned work. See
+See
 [ROADMAP.md](ROADMAP.md) and
 [.docs/MVP-TECHNICAL-SPEC.md](.docs/MVP-TECHNICAL-SPEC.md) for the target scope.
 
@@ -77,6 +79,29 @@ The API is available at http://127.0.0.1:8000.
 Stop the server with `Ctrl+C`. The `--reload` option is intended for local
 development and restarts the server when backend files change.
 
+## Run the Frontend
+
+Start the backend first. Then, from the repository root, run:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173. Vite proxies `/api` requests to the local backend
+at `http://127.0.0.1:8000`. Set `VITE_API_BASE_URL` to change the API base path.
+The frontend uses `sessionStorage` for the short-lived bearer token; signing out
+or closing the browser tab ends that client session.
+
+Run the frontend checks from `frontend`:
+
+```powershell
+npm test
+npm run lint
+npm run build
+```
+
 ## Available Endpoints
 
 | Endpoint                | Purpose                           |
@@ -92,11 +117,14 @@ development and restarts the server when backend files change.
 | `POST /api/v1/companies` | Register a company and owner       |
 | `GET /api/v1/companies/{company_id}` | Get the authenticated company |
 | `GET /api/v1/companies/{company_id}/users` | List company users for owners and managers |
+| `GET /api/v1/companies/{company_id}/customers` | List customers in the authenticated company |
+| `POST /api/v1/companies/{company_id}/customers` | Add a customer as an owner or manager |
 | `POST /api/v1/tickets` | Create a company ticket; optionally replay with `Idempotency-Key` |
 | `GET /api/v1/tickets` | List company tickets with filters and pagination |
 | `GET /api/v1/tickets/{ticket_id}` | Get a company ticket |
 | `PATCH /api/v1/tickets/{ticket_id}` | Update a ticket with an expected version |
 | `POST /api/v1/tickets/{ticket_id}/comments` | Add a ticket comment with an expected version |
+| `GET /api/v1/tickets/{ticket_id}/comments` | List comments for a company ticket |
 | `GET /api/v1/tickets/{ticket_id}/events` | Get immutable ticket activity history |
 | `GET /docs`             | Interactive Swagger documentation |
 | `GET /openapi.json`     | OpenAPI document                  |
@@ -206,8 +234,9 @@ administration, role checks, ticket CRUD, lifecycle validation, comments, and
 immutable activity events. Ticket creation requires an existing company-scoped
 `requester_id`. Comment creation requires the current ticket `version` and
 increments it after the comment and event are persisted in one transaction.
-Idempotency and standardized API errors are implemented. The frontend dashboard
-is not available yet.
+Idempotency, standardized API errors, and the agent dashboard are implemented.
+Customer listing is available to company users; owners and managers can add
+customers for ticket intake.
 The full backend suite requires the local PostgreSQL service; focused API tests
 can run with the SQLite test fixtures.
 

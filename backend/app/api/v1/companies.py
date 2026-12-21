@@ -21,8 +21,18 @@ from app.schemas.company import (
     CompanyUsersResponse,
     CreateCompanyRequest,
 )
+from app.schemas.customers import (
+    CreateCustomerRequest,
+    CustomerListResponse,
+    CustomerResponse,
+)
 from app.services.auth import issue_user_access_token, register_company_owner
-from app.services.companies import get_company_for_identity, list_company_users
+from app.services.companies import (
+    create_company_customer,
+    get_company_for_identity,
+    list_company_customers,
+    list_company_users,
+)
 
 
 router = APIRouter(
@@ -91,3 +101,56 @@ def get_company_users(
         ],
         total=len(users),
     )
+
+
+@router.get(
+    "/{company_id}/customers",
+    response_model=CustomerListResponse,
+)
+def get_company_customers(
+    company_id: UUID,
+    identity: CurrentIdentity,
+    db: Annotated[Session, Depends(get_db)],
+) -> CustomerListResponse:
+    company = get_company_for_identity(db, company_id, identity)
+    if company is None:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND, "RESOURCE_NOT_FOUND", "Company was not found"
+        )
+    customers = list_company_customers(db, company.id)
+    return CustomerListResponse(
+        items=[
+            CustomerResponse.model_validate(customer, from_attributes=True)
+            for customer in customers
+        ],
+        total=len(customers),
+    )
+
+
+@router.post(
+    "/{company_id}/customers",
+    response_model=CustomerResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_customer(
+    company_id: UUID,
+    request: CreateCustomerRequest,
+    identity: CurrentIdentity,
+    db: Annotated[Session, Depends(get_db)],
+) -> CustomerResponse:
+    company = get_company_for_identity(db, company_id, identity)
+    if company is None:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND, "RESOURCE_NOT_FOUND", "Company was not found"
+        )
+    authorize_roles(identity, UserRole.OWNER, UserRole.MANAGER)
+    try:
+        customer = create_company_customer(db, company.id, request)
+    except IntegrityError:
+        db.rollback()
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "RESOURCE_CONFLICT",
+            "A customer with this external reference already exists",
+        ) from None
+    return CustomerResponse.model_validate(customer, from_attributes=True)

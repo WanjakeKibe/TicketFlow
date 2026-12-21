@@ -144,3 +144,57 @@ def test_manager_cannot_use_owner_only_api_key_operations(
     )
 
     assert response.status_code == 403
+
+
+def test_company_customers_are_tenant_scoped_and_managers_can_create_them(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    company_a = create_company(client, "customers-a@example.com")
+    company_b = create_company(client, "customers-b@example.com")
+    owner = db_session.get(User, UUID(company_a["user"]["id"]))
+    other_owner = db_session.get(User, UUID(company_b["user"]["id"]))
+    assert owner is not None
+    assert other_owner is not None
+    manager = create_company_user(
+        db_session,
+        owner.company_id,
+        "customers-manager@example.com",
+        UserRole.MANAGER,
+    )
+    agent = create_company_user(
+        db_session,
+        owner.company_id,
+        "customers-agent@example.com",
+        UserRole.AGENT,
+    )
+    endpoint = f"/api/v1/companies/{owner.company_id}/customers"
+
+    created = client.post(
+        endpoint,
+        headers=auth_headers(manager),
+        json={
+            "name": "Example Customer",
+            "email": "customer@example.com",
+            "external_reference": "crm-123",
+        },
+    )
+    listed = client.get(endpoint, headers=auth_headers(owner))
+    other_tenant = client.get(
+        endpoint,
+        headers=auth_headers(other_owner),
+    )
+    denied = client.post(
+        endpoint,
+        headers=auth_headers(agent),
+        json={"name": "Agent customer"},
+    )
+
+    assert created.status_code == 201
+    assert created.json()["name"] == "Example Customer"
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 1
+    assert listed.json()["items"][0]["id"] == created.json()["id"]
+    assert other_tenant.status_code == 404
+    assert denied.status_code == 403
+    assert denied.json()["error"]["code"] == "AUTHORIZATION_FAILED"

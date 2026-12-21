@@ -81,6 +81,8 @@ Base path: `/api/v1`
 - `POST /companies`
 - `GET /companies/{company_id}`
 - `GET /companies/{company_id}/users`
+- `GET /companies/{company_id}/customers`
+- `POST /companies/{company_id}/customers`
 
 ### Tickets
 
@@ -89,9 +91,10 @@ Base path: `/api/v1`
 - `GET /tickets/{ticket_id}`
 - `PATCH /tickets/{ticket_id}`
 - `POST /tickets/{ticket_id}/comments`
+- `GET /tickets/{ticket_id}/comments`
 - `GET /tickets/{ticket_id}/events`
 
-List endpoints use `page`, `page_size`, `status`, `priority`, `assignee_id`, and `search`. Responses contain `items`, `page`, `page_size`, and `total`.
+List endpoints use `page`, `page_size`, `status`, `priority`, `assignee_id`, and `search`. `assignee_id` accepts a user UUID or `unassigned` to select tickets without an assignee. Responses contain `items`, `page`, `page_size`, and `total`.
 
 Errors use a consistent shape:
 

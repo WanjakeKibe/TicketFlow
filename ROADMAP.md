@@ -508,7 +508,7 @@ Phase 8 is complete only when every gate below passes:
 - [x] Stable error codes cover authentication, authorization, validation, missing resources, invalid lifecycle transitions, stale versions, idempotency conflicts, and revoked API keys.
 - [x] OpenAPI documents request and response schemas, authentication, common errors, pagination, filters, and examples.
 - [x] Focused tests verify the error contract and generated OpenAPI document.
-- [ ] Full backend tests pass with `python -m pytest -q` against PostgreSQL; PostgreSQL verification remains pending when Docker Desktop is unavailable.
+- [x] Full backend tests pass with `python -m pytest -q` against PostgreSQL.
 
 ## 11. Testing Plan
 
@@ -564,6 +564,16 @@ Create a React, TypeScript, and Vite application with:
 - API client support for bearer tokens and the standard error format.
 
 The backend remains authoritative. Frontend control visibility is a usability feature, not a security boundary.
+
+Phase 9 is complete only when every gate below passes:
+
+- [x] React, TypeScript, and Vite frontend supports company registration, login, and authenticated routes.
+- [x] Ticket inbox supports search, status/priority/assignee filters, pagination, and ticket creation.
+- [x] Ticket detail supports authorized status/assignment/priority updates, comment timeline, and activity history.
+- [x] Loading, empty, validation, unauthorized, server-error, and narrow-screen states are implemented.
+- [x] API client attaches bearer tokens and reads the shared API error contract.
+- [x] Focused frontend tests, lint, and production build pass.
+- [x] Company-scoped customer endpoints support listing and owner/manager creation; ticket comments have a company-scoped read endpoint for the timeline.
 
 ## 13. Phase Ten: Operations and Documentation
 
