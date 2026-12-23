@@ -1,7 +1,7 @@
 
-import './Sidebar.css'
+import './sidebar.css'
 
-function Sidebar() {
+function sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -56,4 +56,4 @@ function Sidebar() {
   )
 }
 
-export default Sidebar
+export default sidebar
